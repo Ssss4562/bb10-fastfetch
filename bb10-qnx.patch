@@ -1,0 +1,1073 @@
+diff -ruN v2661/CMakeLists.txt work/CMakeLists.txt
+--- v2661/CMakeLists.txt	2026-09-01 05:44:16.000000000 +0300
++++ work/CMakeLists.txt	2026-12-20 02:01:05.929934794 +0300
+@@ -45,6 +45,8 @@
+     set(Haiku TRUE CACHE BOOL "..." FORCE)
+ elseif("${CMAKE_SYSTEM_NAME}" STREQUAL "GNU")
+     set(GNU TRUE CACHE BOOL "..." FORCE)
++elseif("${CMAKE_SYSTEM_NAME}" STREQUAL "QNX")
++    set(QNX TRUE CACHE BOOL "..." FORCE)
+ elseif(NOT APPLE AND NOT WIN32)
+     message(FATAL_ERROR "Unsupported platform: ${CMAKE_SYSTEM_NAME}")
+ endif()
+@@ -1364,6 +1366,76 @@
+         src/detection/wmtheme/wmtheme_linux.c
+         src/detection/camera/camera_nosupport.c
+    )
++elseif(QNX)
++    list(APPEND LIBFASTFETCH_SRC
++        src/common/impl/bb10_compat.c
++        src/common/impl/dbus.c
++        src/common/impl/io_unix.c
++        src/common/impl/netif_qnx.c
++        src/common/impl/networking_linux.c
++        src/common/impl/processing_linux.c
++        src/common/impl/FFPlatform_unix.c
++        src/common/impl/binary_linux.c
++        src/common/impl/kmod_nosupport.c
++        src/detection/battery/battery_nosupport.c
++        src/detection/bios/bios_nosupport.c
++        src/detection/board/board_nosupport.c
++        src/detection/bootmgr/bootmgr_nosupport.c
++        src/detection/brightness/brightness_nosupport.c
++        src/detection/btrfs/btrfs_nosupport.c
++        src/detection/chassis/chassis_nosupport.c
++        src/detection/cpu/cpu_qnx.c
++        src/detection/cpucache/cpucache_nosupport.c
++        src/detection/cpuusage/cpuusage_nosupport.c
++        src/detection/cursor/cursor_nosupport.c
++        src/detection/bluetooth/bluetooth_nosupport.c
++        src/detection/bluetoothradio/bluetoothradio_nosupport.c
++        src/detection/codec/codec_linux.c
++        src/detection/disk/disk_qnx.c
++        src/detection/dns/dns_linux.c
++        src/detection/physicaldisk/physicaldisk_nosupport.c
++        src/detection/physicalmemory/physicalmemory_nosupport.c
++        src/detection/diskio/diskio_nosupport.c
++        src/detection/displayserver/displayserver_qnx.c
++        src/detection/font/font_nosupport.c
++        src/detection/gpu/gpu_nosupport.c
++        src/detection/gtk_qt/gtk.c
++        src/detection/host/host_qnx.c
++        src/detection/icons/icons_nosupport.c
++        src/detection/initsystem/initsystem_qnx.c
++        src/detection/keyboard/keyboard_nosupport.c
++        src/detection/libc/libc_nosupport.c
++        src/detection/lm/lm_nosupport.c
++        src/detection/loadavg/loadavg_nosupport.c
++        src/detection/locale/locale_linux.c
++        src/detection/localip/localip_qnx.c
++        src/detection/gamepad/gamepad_nosupport.c
++        src/detection/media/media_nosupport.c
++        src/detection/memory/memory_qnx.c
++        src/detection/mouse/mouse_nosupport.c
++        src/detection/netio/netio_nosupport.c
++        src/detection/opengl/opengl_linux.c
++        src/detection/os/os_qnx.c
++        src/detection/packages/packages_nosupport.c
++        src/detection/poweradapter/poweradapter_nosupport.c
++        src/detection/processes/processes_qnx.c
++        src/detection/gtk_qt/qt.c
++        src/detection/sound/sound_nosupport.c
++        src/detection/swap/swap_nosupport.c
++        src/detection/terminalfont/terminalfont_linux.c
++        src/detection/terminalshell/terminalshell_linux.c
++        src/detection/terminalsize/terminalsize_linux.c
++        src/detection/theme/theme_nosupport.c
++        src/detection/tpm/tpm_nosupport.c
++        src/detection/uptime/uptime_qnx.c
++        src/detection/users/users_nosupport.c
++        src/detection/wallpaper/wallpaper_nosupport.c
++        src/detection/wifi/wifi_nosupport.c
++        src/detection/wm/wm_nosupport.c
++        src/detection/de/de_nosupport.c
++        src/detection/wmtheme/wmtheme_nosupport.c
++        src/detection/camera/camera_nosupport.c
++   )
+ endif()
+ 
+ if(ENABLE_TRACER)
+@@ -1529,6 +1601,10 @@
+     set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -Wl,-rpath,/usr/X11R7/lib -Wl,-rpath,/usr/pkg/lib") # ditto
+ elseif(Haiku)
+     target_compile_definitions(libfastfetch PUBLIC _GNU_SOURCE)
++elseif(QNX)
++    # _QNX_SOURCE exposes the full QNX Neutrino API (syspage, devctl, procfs structures)
++    target_compile_definitions(libfastfetch PUBLIC _QNX_SOURCE _GNU_SOURCE _FILE_OFFSET_BITS=64)
++    target_compile_options(libfastfetch PRIVATE -include ${CMAKE_CURRENT_SOURCE_DIR}/src/common/bb10_compat.h)
+ elseif(GNU)
+     # On Hurd PATH_MAX is not defined. Set an arbitrary limit as workaround.
+     target_compile_definitions(libfastfetch PUBLIC _GNU_SOURCE PATH_MAX=4096 O_PATH=0)
+@@ -1952,6 +2028,12 @@
+     target_link_libraries(libfastfetch
+         PRIVATE "m"
+     )
++elseif(QNX)
++    # libsocket provides getifaddrs()/BSD socket API on QNX
++    target_link_libraries(libfastfetch
++        PRIVATE "m"
++        PRIVATE "socket"
++    )
+ elseif(ANDROID)
+     target_link_libraries(libfastfetch
+         PRIVATE "m"
+@@ -2070,6 +2152,9 @@
+ target_compile_definitions(fastfetch
+     PRIVATE FASTFETCH_TARGET_BINARY_NAME=fastfetch
+ )
++if(QNX)
++    target_compile_options(fastfetch PRIVATE -include ${CMAKE_CURRENT_SOURCE_DIR}/src/common/bb10_compat.h)
++endif()
+ target_link_libraries(fastfetch
+     PRIVATE libfastfetch
+ )
+diff -ruN v2661/src/common/bb10_compat.h work/src/common/bb10_compat.h
+--- v2661/src/common/bb10_compat.h	1970-01-01 03:00:00.000000000 +0300
++++ work/src/common/bb10_compat.h	2026-12-20 01:41:45.526650031 +0300
+@@ -0,0 +1,11 @@
++#pragma once
++#include <sys/types.h>
++#include <stdio.h>
++#include <stdarg.h>
++ssize_t getline(char **lineptr, size_t *n, FILE *stream);
++int openat(int dirfd, const char *pathname, int flags, ...);
++int vasprintf(char **strp, const char *fmt, va_list ap);
++void *memmem(const void *haystack, size_t haystacklen, const void *needle, size_t needlelen);
++#ifndef O_DIRECTORY
++#define O_DIRECTORY 0
++#endif
+diff -ruN v2661/src/common/impl/bb10_compat.c work/src/common/impl/bb10_compat.c
+--- v2661/src/common/impl/bb10_compat.c	1970-01-01 03:00:00.000000000 +0300
++++ work/src/common/impl/bb10_compat.c	2026-12-20 01:41:45.526745349 +0300
+@@ -0,0 +1,69 @@
++// Minimal POSIX compatibility helpers missing from the BB10 QNX 8.0 libc.
++#include "common/bb10_compat.h"
++#include <stdlib.h>
++#include <string.h>
++#include <fcntl.h>
++#include <unistd.h>
++#include <errno.h>
++
++ssize_t getline(char **lineptr, size_t *n, FILE *stream) {
++    if (!lineptr || !n || !stream) { errno = EINVAL; return -1; }
++    if (!*lineptr || *n == 0) { *n = 128; *lineptr = malloc(*n); if (!*lineptr) return -1; }
++    size_t len = 0;
++    int c;
++    while ((c = fgetc(stream)) != EOF) {
++        if (len + 1 >= *n) {
++            size_t newsize = *n * 2;
++            char *p = realloc(*lineptr, newsize);
++            if (!p) return -1;
++            *lineptr = p; *n = newsize;
++        }
++        (*lineptr)[len++] = (char)c;
++        if (c == '\n') break;
++    }
++    if (len == 0 && c == EOF) return -1;
++    (*lineptr)[len] = '\0';
++    return (ssize_t)len;
++}
++
++int vasprintf(char **strp, const char *fmt, va_list ap) {
++    if (!strp || !fmt) { errno = EINVAL; return -1; }
++    va_list ap2;
++    va_copy(ap2, ap);
++    int len = vsnprintf(NULL, 0, fmt, ap2);
++    va_end(ap2);
++    if (len < 0) return -1;
++    char *buf = malloc((size_t)len + 1);
++    if (!buf) return -1;
++    va_copy(ap2, ap);
++    vsnprintf(buf, (size_t)len + 1, fmt, ap2);
++    va_end(ap2);
++    *strp = buf;
++    return len;
++}
++
++int openat(int dirfd, const char *pathname, int flags, ...) {
++    mode_t mode = 0;
++    #ifdef O_TMPFILE
++    if (flags & (O_CREAT | O_TMPFILE)) {
++#else
++    if (flags & O_CREAT) {
++#endif
++        va_list ap; va_start(ap, flags); mode = (mode_t)va_arg(ap, int); va_end(ap);
++    }
++    // BB10 QNX libc has no openat; absolute paths and AT_FDCWD work directly.
++    if (pathname && pathname[0] == '/') return open(pathname, flags, mode);
++    (void)dirfd;
++    return open(pathname, flags, mode);
++}
++
++void *memmem(const void *haystack, size_t haystacklen, const void *needle, size_t needlelen) {
++    if (!needle || needlelen == 0) return (void *)haystack;
++    if (!haystack || needlelen > haystacklen) return NULL;
++    const unsigned char *h = (const unsigned char *)haystack;
++    const unsigned char *n = (const unsigned char *)needle;
++    for (size_t i = 0; i + needlelen <= haystacklen; ++i) {
++        if (h[i] == n[0] && memcmp(h + i, n, needlelen) == 0) return (void *)(h + i);
++    }
++    return NULL;
++}
+diff -ruN v2661/src/common/impl/FFPlatform_unix.c work/src/common/impl/FFPlatform_unix.c
+--- v2661/src/common/impl/FFPlatform_unix.c	2026-09-01 05:44:16.000000000 +0300
++++ work/src/common/impl/FFPlatform_unix.c	2026-12-20 01:29:12.662201199 +0300
+@@ -126,6 +126,13 @@
+         }
+         kvm_close(kd);
+     }
++#elif defined(__QNX__)
++    // QNX procfs exposes the executable path as a plain text file
++    ssize_t exePathLen = ffReadFileData("/proc/self/exefile", sizeof(exePath) - 1, exePath);
++    if (exePathLen > 0) {
++        exePath[exePathLen] = '\0';
++        exePathLen = (ssize_t) strlen(exePath);
++    }
+ #elif defined(__sun)
+     ssize_t exePathLen = readlink("/proc/self/path/a.out", exePath, sizeof(exePath) - 1);
+     if (exePathLen > 0) {
+diff -ruN v2661/src/common/impl/io_unix.c work/src/common/impl/io_unix.c
+--- v2661/src/common/impl/io_unix.c	2026-09-01 05:44:16.000000000 +0300
++++ work/src/common/impl/io_unix.c	2026-12-20 01:41:45.526507509 +0300
+@@ -252,6 +252,13 @@
+ }
+ 
+ void listFilesRecursively(uint32_t baseLength, FFstrbuf* folder, uint8_t indentation, const char* folderName, bool pretty) {
++#if defined(__QNXNTO__)
++    int dfd = -1;
++    FF_AUTO_CLOSE_DIR DIR* dir = opendir(folder->chars);
++    if (dir == NULL) {
++        return;
++    }
++#else
+     int dfd = open(folder->chars, O_RDONLY | O_CLOEXEC | O_DIRECTORY); // Ownership of dfd will be transformed to dir
+     if (dfd < 0) {
+         return;
+@@ -262,6 +269,7 @@
+         close(dfd);
+         return; // Should not happen
+     }
++#endif
+ 
+     uint32_t folderLength = folder->length;
+ 
+@@ -280,14 +288,20 @@
+         }
+ 
+         bool isDir = false;
+-#if !defined(__sun) && !defined(__HAIKU__)
++#if !defined(__sun) && !defined(__HAIKU__) && !defined(__QNXNTO__)
+         if (entry->d_type != DT_UNKNOWN && entry->d_type != DT_LNK) {
+             isDir = entry->d_type == DT_DIR;
+         } else
+ #endif
+         {
+             struct stat stbuf;
++#if defined(__QNXNTO__)
++            char fullPath[PATH_MAX];
++            snprintf(fullPath, sizeof(fullPath), "%s%s", folder->chars, entry->d_name);
++            if (stat(fullPath, &stbuf) < 0) {
++#else
+             if (fstatat(dfd, entry->d_name, &stbuf, 0) < 0) {
++#endif
+                 isDir = false;
+             } else {
+                 isDir = S_ISDIR(stbuf.st_mode);
+diff -ruN v2661/src/common/impl/netif_qnx.c work/src/common/impl/netif_qnx.c
+--- v2661/src/common/impl/netif_qnx.c	1970-01-01 03:00:00.000000000 +0300
++++ work/src/common/impl/netif_qnx.c	2026-12-20 01:29:12.662404931 +0300
+@@ -0,0 +1,12 @@
++// QNX Neutrino default-route lookup (not implemented yet; io-sock routing sockets TBD)
++#include "common/netif.h"
++
++bool ffNetifGetDefaultRouteImplV4(FFNetifDefaultRouteResult* result) {
++    (void) result;
++    return false;
++}
++
++bool ffNetifGetDefaultRouteImplV6(FFNetifDefaultRouteResult* result) {
++    (void) result;
++    return false;
++}
+diff -ruN v2661/src/common/impl/processing_linux.c work/src/common/impl/processing_linux.c
+--- v2661/src/common/impl/processing_linux.c	2026-09-01 05:44:16.000000000 +0300
++++ work/src/common/impl/processing_linux.c	2026-12-20 01:29:12.662529433 +0300
+@@ -35,6 +35,9 @@
+ #elif defined(__HAIKU__)
+     #include <OS.h>
+     #include <image.h>
++#elif defined(__QNX__)
++    #include <devctl.h>
++    #include <sys/procfs.h>
+ #endif
+ 
+ #ifndef environ
+@@ -438,6 +441,31 @@
+     }
+     kvm_close(kd);
+ 
++#elif defined(__QNX__)
++
++    // QNX procfs: /proc/<pid>/cmdline holds NUL-separated argv, /proc/<pid>/exefile the executable path
++    char filePath[64];
++    snprintf(filePath, sizeof(filePath), "/proc/%d/cmdline", (int) pid);
++    if (ffReadFileBuffer(filePath, exe) && exe->length > 0) {
++        ffStrbufSetS(exe, exe->chars); // keep argv[0] only
++        ffStrbufTrimLeft(exe, '-');    // login shells start with a dash
++    }
++
++    if (exePath || exe->length == 0) {
++        FF_STRBUF_AUTO_DESTROY path = ffStrbufCreate();
++        snprintf(filePath, sizeof(filePath), "/proc/%d/exefile", (int) pid);
++        if (ffReadFileBuffer(filePath, &path)) {
++            ffStrbufTrimRight(&path, '\0');
++            ffStrbufTrimRightSpace(&path);
++            if (exe->length == 0) {
++                ffStrbufSet(exe, &path);
++            }
++            if (exePath) {
++                ffStrbufSet(exePath, &path);
++            }
++        }
++    }
++
+ #elif defined(__HAIKU__)
+ 
+     image_info info;
+@@ -650,6 +678,49 @@
+         return "kvm_getprocs() failed";
+     }
+ 
++#elif defined(__QNX__)
++
++    // Process name: basename of /proc/<pid>/exefile
++    char path[64];
++    snprintf(path, sizeof(path), "/proc/%d/exefile", (int) pid);
++    if (!ffReadFileBuffer(path, name)) {
++        return "ffReadFileBuffer(/proc/pid/exefile) failed";
++    }
++    ffStrbufTrimRight(name, '\0');
++    ffStrbufTrimRightSpace(name);
++    uint32_t slash = ffStrbufLastIndexC(name, '/');
++    if (slash < name->length) {
++        ffStrbufSubstrAfter(name, slash);
++    }
++    if (name->length == 0) {
++        return "process name is empty";
++    }
++
++    if (ppid) {
++        // Parent PID: devctl(DCMD_PROC_INFO) on the process's procfs control file
++        procfs_info info;
++        int fd = -1;
++        snprintf(path, sizeof(path), "/proc/%d/ctl", (int) pid);
++        fd = open(path, O_RDONLY | O_CLOEXEC);
++        if (fd < 0) {
++            snprintf(path, sizeof(path), "/proc/%d/as", (int) pid); // pre-8.0 name
++            fd = open(path, O_RDONLY | O_CLOEXEC);
++        }
++        if (fd < 0) {
++            return "open(/proc/pid/ctl) failed";
++        }
++        int err = devctl(fd, DCMD_PROC_INFO, &info, sizeof(info), NULL);
++        close(fd);
++        if (err != EOK) {
++            return "devctl(DCMD_PROC_INFO) failed";
++        }
++        *ppid = (pid_t) info.parent;
++    }
++
++    if (tty) {
++        *tty = -1;
++    }
++
+ #elif defined(__HAIKU__)
+ 
+     team_info info;
+diff -ruN v2661/src/detection/cpu/cpu_qnx.c work/src/detection/cpu/cpu_qnx.c
+--- v2661/src/detection/cpu/cpu_qnx.c	1970-01-01 03:00:00.000000000 +0300
++++ work/src/detection/cpu/cpu_qnx.c	2026-12-20 01:29:12.662678011 +0300
+@@ -0,0 +1,49 @@
++// QNX Neutrino CPU detection, using the system page (syspage) published by procnto
++#include "cpu.h"
++#include "common/strutil.h"
++
++#include <string.h>
++#include <sys/syspage.h>
++
++const char* ffDetectCPUImpl(FF_A_UNUSED const FFCPUOptions* options, FFCPUResult* cpu) {
++    if (_syspage_ptr == NULL) {
++        return "_syspage_ptr is NULL";
++    }
++
++    const unsigned numCpu = _syspage_ptr->num_cpu;
++    if (numCpu == 0) {
++        return "syspage reports 0 CPUs";
++    }
++
++    const struct cpuinfo_entry* cpuinfo = SYSPAGE_ENTRY(cpuinfo);
++    const char* strings = SYSPAGE_ENTRY(strings)->data;
++
++    uint32_t maxSpeed = 0;
++    for (unsigned i = 0; i < numCpu; ++i) {
++        if (cpuinfo[i].speed > maxSpeed) {
++            maxSpeed = cpuinfo[i].speed; // MHz
++        }
++    }
++
++    // Name string recorded by the startup program (e.g. CPUID brand string on x86)
++    const char* name = strings + cpuinfo[0].name;
++    if (name && *name) {
++        ffStrbufSetS(&cpu->name, name);
++        ffStrbufTrim(&cpu->name, ' ');
++    }
++
++#if __x86_64__ || __i386__
++    // Fills name/vendor/base frequency from CPUID when available
++    ffCPUDetectByCpuid(cpu);
++#endif
++
++    if (cpu->frequencyBase < maxSpeed) {
++        cpu->frequencyBase = maxSpeed;
++    }
++
++    cpu->packages = 1;
++    cpu->coresPhysical = (uint16_t) numCpu;
++    cpu->coresLogical = (uint16_t) numCpu;
++    cpu->coresOnline = (uint16_t) numCpu;
++    return NULL;
++}
+diff -ruN v2661/src/detection/disk/disk_qnx.c work/src/detection/disk/disk_qnx.c
+--- v2661/src/detection/disk/disk_qnx.c	1970-01-01 03:00:00.000000000 +0300
++++ work/src/detection/disk/disk_qnx.c	2026-12-20 01:29:12.662802845 +0300
+@@ -0,0 +1,99 @@
++// QNX Neutrino disk detection.
++// QNX has no /etc/mtab: every filesystem is a resource manager that adopts a path prefix.
++// We probe the usual mountpoints of a QNX 8 target image with statvfs(), which on QNX also
++// reports the filesystem type name (f_basetype, e.g. "qnx6", "dos", "ram").
++#include "disk.h"
++#include "common/strutil.h"
++#include "common/arrutil.h"
++
++#include <string.h>
++#include <sys/statvfs.h>
++
++static const char* const defaultMountpoints[] = {
++    "/", "/system", "/data", "/boot", "/var", "/tmp", "/home", "/fs/usb0", "/fs/sd0",
++};
++
++static bool isDuplicate(const FFlist* disks, unsigned long fsid, uint64_t total) {
++    FF_LIST_FOR_EACH (FFDisk, disk, *disks) {
++        // createTime is unused on QNX; we stash the fsid there to de-duplicate prefixes
++        if (disk->createTime == (uint64_t) fsid && disk->bytesTotal == total) {
++            return true;
++        }
++    }
++    return false;
++}
++
++static void addDisk(FFDiskOptions* options, FFlist* disks, const char* path) {
++    struct statvfs fs;
++    if (statvfs(path, &fs) != 0 || fs.f_blocks == 0) {
++        return;
++    }
++
++    const char* fsType =
++#ifdef __QNX__
++        fs.f_basetype;
++#else
++        "";
++#endif
++
++    if (options->hideFolders.length && ffDiskMatchesFolderPatterns(&options->hideFolders, path, FF_DISK_FOLDER_SEPARATOR)) {
++        return;
++    }
++    if (options->hideFS.length && ffStrbufSeparatedContainS(&options->hideFS, fsType, ':')) {
++        return;
++    }
++
++    const uint64_t total = (uint64_t) fs.f_blocks * fs.f_frsize;
++    if (isDuplicate(disks, fs.f_fsid, total)) {
++        return;
++    }
++
++    FFDisk* disk = FF_LIST_ADD(FFDisk, *disks);
++    ffStrbufInit(&disk->mountFrom);
++    ffStrbufInitS(&disk->mountpoint, path);
++    ffStrbufInitS(&disk->filesystem, fsType);
++    ffStrbufInit(&disk->name);
++
++    disk->type = FF_DISK_VOLUME_TYPE_REGULAR_BIT;
++    if (fs.f_flag & ST_RDONLY) {
++        disk->type |= FF_DISK_VOLUME_TYPE_READONLY_BIT;
++    }
++
++    disk->bytesTotal = total;
++    disk->bytesFree = (uint64_t) fs.f_bfree * fs.f_frsize;
++    disk->bytesAvailable = (uint64_t) fs.f_bavail * fs.f_frsize;
++    disk->bytesUsed = 0; // filled in by disk.c
++    disk->filesTotal = (uint32_t) fs.f_files;
++    disk->filesUsed = (uint32_t) (fs.f_files - fs.f_ffree);
++    disk->createTime = (uint64_t) fs.f_fsid;
++}
++
++const char* ffDetectDisksImpl(FFDiskOptions* options, FFlist* disks) {
++    if (options->folders.length) {
++        // User-specified folders, separated by ':'
++        FF_STRBUF_AUTO_DESTROY folder = ffStrbufCreate();
++        const char* start = options->folders.chars;
++        while (*start) {
++            const char* end = strchr(start, FF_DISK_FOLDER_SEPARATOR);
++            uint32_t len = end ? (uint32_t) (end - start) : (uint32_t) strlen(start);
++            if (len > 0) {
++                ffStrbufSetNS(&folder, len, start);
++                addDisk(options, disks, folder.chars);
++            }
++            if (!end) {
++                break;
++            }
++            start = end + 1;
++        }
++    } else {
++        for (size_t i = 0; i < ARRAY_SIZE(defaultMountpoints); ++i) {
++            addDisk(options, disks, defaultMountpoints[i]);
++        }
++    }
++
++    // createTime was only used for de-duplication
++    FF_LIST_FOR_EACH (FFDisk, disk, *disks) {
++        disk->createTime = 0;
++    }
++    return NULL;
++}
+diff -ruN v2661/src/detection/displayserver/displayserver_qnx.c work/src/detection/displayserver/displayserver_qnx.c
+--- v2661/src/detection/displayserver/displayserver_qnx.c	1970-01-01 03:00:00.000000000 +0300
++++ work/src/detection/displayserver/displayserver_qnx.c	2026-12-20 01:29:12.662872495 +0300
+@@ -0,0 +1,8 @@
++// QNX Neutrino display server stub.
++// QNX uses the Screen Graphics Subsystem (screen); querying it needs libscreen, which is
++// not available on every target image, so for now we only report a TTY session.
++#include "displayserver.h"
++
++void ffConnectDisplayServerImpl(FFDisplayServerResult* ds) {
++    ffStrbufSetStatic(&ds->wmProtocolName, FF_WM_PROTOCOL_TTY);
++}
+diff -ruN v2661/src/detection/host/host_qnx.c work/src/detection/host/host_qnx.c
+--- v2661/src/detection/host/host_qnx.c	1970-01-01 03:00:00.000000000 +0300
++++ work/src/detection/host/host_qnx.c	2026-12-20 01:29:12.662956227 +0300
+@@ -0,0 +1,39 @@
++// QNX Neutrino host (board) detection
++#include "host.h"
++
++#include <unistd.h>
++#include <sys/utsname.h>
++
++FF_A_UNUSED static void setFromConfstr(FFstrbuf* dst, int name) {
++    char buf[256];
++    size_t len = confstr(name, buf, sizeof(buf));
++    if (len > 1 && len <= sizeof(buf)) {
++        ffStrbufSetNS(dst, (uint32_t) (len - 1), buf);
++        ffStrbufTrimRightSpace(dst);
++    }
++}
++
++const char* ffDetectHost(FFHostResult* host) {
++    // QNX exposes the board identification provided by the startup program via confstr()
++#ifdef _CS_MACHINE
++    setFromConfstr(&host->name, _CS_MACHINE);
++#endif
++#ifdef _CS_HW_PROVIDER
++    setFromConfstr(&host->vendor, _CS_HW_PROVIDER);
++#endif
++#ifdef _CS_HW_SERIAL
++    setFromConfstr(&host->serial, _CS_HW_SERIAL);
++#endif
++
++    if (host->name.length == 0) {
++        struct utsname un;
++        if (uname(&un) == 0) {
++            ffStrbufSetS(&host->name, un.machine);
++        }
++    }
++
++    if (host->name.length == 0) {
++        return "Failed to detect host name";
++    }
++    return NULL;
++}
+diff -ruN v2661/src/detection/initsystem/initsystem_qnx.c work/src/detection/initsystem/initsystem_qnx.c
+--- v2661/src/detection/initsystem/initsystem_qnx.c	1970-01-01 03:00:00.000000000 +0300
++++ work/src/detection/initsystem/initsystem_qnx.c	2026-12-20 01:29:12.663034079 +0300
+@@ -0,0 +1,27 @@
++// QNX Neutrino "init system": PID 1 is procnto, the microkernel + process manager
++#include "initsystem.h"
++#include "common/processing.h"
++#include "common/io.h"
++
++#include <sys/utsname.h>
++
++const char* ffDetectInitSystem(FFInitSystemResult* result) {
++    FF_STRBUF_AUTO_DESTROY name = ffStrbufCreate();
++    const char* error = ffProcessGetBasicInfoLinux(1, &name, NULL, NULL);
++    if (error) {
++        return error;
++    }
++
++    const char* exeName = name.chars;
++    ffProcessGetInfoLinux(1, &name, &result->exe, &exeName, NULL);
++    ffStrbufSetS(&result->name, exeName);
++    result->pid = 1;
++
++    if (instance.config.general.detectVersion) {
++        struct utsname un;
++        if (uname(&un) == 0) {
++            ffStrbufSetS(&result->version, un.release);
++        }
++    }
++    return NULL;
++}
+diff -ruN v2661/src/detection/localip/localip_qnx.c work/src/detection/localip/localip_qnx.c
+--- v2661/src/detection/localip/localip_qnx.c	1970-01-01 03:00:00.000000000 +0300
++++ work/src/detection/localip/localip_qnx.c	2026-12-20 01:29:12.663702892 +0300
+@@ -0,0 +1,149 @@
++// QNX Neutrino local IP detection via getifaddrs() (io-sock network stack, libsocket)
++#include "localip.h"
++#include "common/io.h"
++#include "common/netif.h"
++#include "common/strutil.h"
++
++#include <string.h>
++#include <stddef.h>
++#include <ifaddrs.h>
++#include <net/if.h>
++#include <netinet/in.h>
++#include <arpa/inet.h>
++#include <sys/socket.h>
++#ifdef AF_LINK
++    #include <net/if_dl.h>
++#endif
++
++static FFLocalIpResult* getOrAdd(FFlist* results, const char* name) {
++    FF_LIST_FOR_EACH (FFLocalIpResult, item, *results) {
++        if (ffStrbufEqualS(&item->name, name)) {
++            return item;
++        }
++    }
++    FFLocalIpResult* item = FF_LIST_ADD(FFLocalIpResult, *results);
++    ffStrbufInitS(&item->name, name);
++    ffStrbufInit(&item->ipv4);
++    ffStrbufInit(&item->ipv6);
++    ffStrbufInit(&item->mac);
++    ffStrbufInit(&item->flags);
++    item->mtu = -1;
++    item->speed = -1;
++    item->defaultRoute = FF_LOCALIP_TYPE_NONE;
++    return item;
++}
++
++static uint8_t prefixLen(const struct sockaddr* mask, size_t bytes, size_t offset) {
++    if (!mask) {
++        return 0;
++    }
++    const uint8_t* p = (const uint8_t*) mask + offset;
++    uint8_t len = 0;
++    for (size_t i = 0; i < bytes; ++i) {
++        len += (uint8_t) __builtin_popcount(p[i]);
++    }
++    return len;
++}
++
++const char* ffDetectLocalIps(const FFLocalIpOptions* options, FFlist* results) {
++    struct ifaddrs* ifAddrStruct = NULL;
++    if (getifaddrs(&ifAddrStruct) < 0) {
++        return "getifaddrs(&ifAddrStruct) failed";
++    }
++
++    const FFNetifDefaultRouteResult* defaultV4 = ffNetifGetDefaultRouteV4();
++
++    for (struct ifaddrs* ifa = ifAddrStruct; ifa; ifa = ifa->ifa_next) {
++        if (!ifa->ifa_addr || !(ifa->ifa_flags & IFF_UP)) {
++            continue;
++        }
++        if ((ifa->ifa_flags & IFF_LOOPBACK) && !(options->showType & FF_LOCALIP_TYPE_LOOP_BIT)) {
++            continue;
++        }
++        if (options->namePrefix.length && strncmp(ifa->ifa_name, options->namePrefix.chars, options->namePrefix.length) != 0) {
++            continue;
++        }
++
++        bool isDefault = defaultV4 && defaultV4->status == FF_NETIF_OK && ffStrEquals(defaultV4->ifName, ifa->ifa_name);
++        if ((options->showType & FF_LOCALIP_TYPE_DEFAULT_ROUTE_ONLY_BIT) && !isDefault &&
++            defaultV4 && defaultV4->status == FF_NETIF_OK) {
++            continue;
++        }
++
++        const int family = ifa->ifa_addr->sa_family;
++        char buf[INET6_ADDRSTRLEN + 8];
++
++        if (family == AF_INET && (options->showType & FF_LOCALIP_TYPE_IPV4_BIT)) {
++            const struct sockaddr_in* addr = (const struct sockaddr_in*) ifa->ifa_addr;
++            if (!inet_ntop(AF_INET, &addr->sin_addr, buf, INET_ADDRSTRLEN)) {
++                continue;
++            }
++            FFLocalIpResult* item = getOrAdd(results, ifa->ifa_name);
++            if (item->ipv4.length && !(options->showType & FF_LOCALIP_TYPE_ALL_IPS_BIT)) {
++                continue;
++            }
++            if (item->ipv4.length) {
++                ffStrbufAppendC(&item->ipv4, ',');
++            }
++            ffStrbufAppendS(&item->ipv4, buf);
++            if (options->showType & FF_LOCALIP_TYPE_PREFIX_LEN_BIT) {
++                ffStrbufAppendF(&item->ipv4, "/%u", (unsigned) prefixLen(ifa->ifa_netmask, 4, offsetof(struct sockaddr_in, sin_addr)));
++            }
++            if (isDefault) {
++                item->defaultRoute |= FF_LOCALIP_TYPE_IPV4_BIT;
++            }
++        } else if (family == AF_INET6 && (options->showType & FF_LOCALIP_TYPE_IPV6_BIT)) {
++            const struct sockaddr_in6* addr = (const struct sockaddr_in6*) ifa->ifa_addr;
++            if (!inet_ntop(AF_INET6, &addr->sin6_addr, buf, INET6_ADDRSTRLEN)) {
++                continue;
++            }
++            FFLocalIpResult* item = getOrAdd(results, ifa->ifa_name);
++            if (item->ipv6.length && !(options->showType & FF_LOCALIP_TYPE_ALL_IPS_BIT)) {
++                continue;
++            }
++            if (item->ipv6.length) {
++                ffStrbufAppendC(&item->ipv6, ',');
++            }
++            ffStrbufAppendS(&item->ipv6, buf);
++            if (options->showType & FF_LOCALIP_TYPE_PREFIX_LEN_BIT) {
++                ffStrbufAppendF(&item->ipv6, "/%u", (unsigned) prefixLen(ifa->ifa_netmask, 16, offsetof(struct sockaddr_in6, sin6_addr)));
++            }
++        }
++#ifdef AF_LINK
++        else if (family == AF_LINK && (options->showType & FF_LOCALIP_TYPE_MAC_BIT)) {
++            const struct sockaddr_dl* sdl = (const struct sockaddr_dl*) ifa->ifa_addr;
++            if (sdl->sdl_alen != 6) {
++                continue;
++            }
++            const uint8_t* mac = (const uint8_t*) LLADDR(sdl);
++            FFLocalIpResult* item = getOrAdd(results, ifa->ifa_name);
++            ffStrbufSetF(&item->mac, "%02x:%02x:%02x:%02x:%02x:%02x", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
++        }
++#endif
++    }
++
++    if (ifAddrStruct) {
++        freeifaddrs(ifAddrStruct);
++    }
++
++    // Drop interfaces that only had a MAC address (no IP)
++    uint32_t kept = 0;
++    for (uint32_t i = 0; i < results->length; ++i) {
++        FFLocalIpResult* item = FF_LIST_GET(FFLocalIpResult, *results, i);
++        if (item->ipv4.length == 0 && item->ipv6.length == 0) {
++            ffStrbufDestroy(&item->name);
++            ffStrbufDestroy(&item->ipv4);
++            ffStrbufDestroy(&item->ipv6);
++            ffStrbufDestroy(&item->mac);
++            ffStrbufDestroy(&item->flags);
++            continue;
++        }
++        if (kept != i) {
++            *FF_LIST_GET(FFLocalIpResult, *results, kept) = *item;
++        }
++        ++kept;
++    }
++    results->length = kept;
++
++    return NULL;
++}
+diff -ruN v2661/src/detection/media/media_nosupport.c work/src/detection/media/media_nosupport.c
+--- v2661/src/detection/media/media_nosupport.c	2026-09-01 05:44:16.000000000 +0300
++++ work/src/detection/media/media_nosupport.c	2026-12-20 01:29:12.664071615 +0300
+@@ -1,5 +1,5 @@
+ #include "media.h"
+ 
+-void ffDetectMediaImpl(FFMediaResult* media) {
++void ffDetectMediaImpl(FFMediaResult* media, FF_A_UNUSED bool saveCover) {
+     ffStrbufAppendS(&media->error, "Not supported on this platform");
+ }
+diff -ruN v2661/src/detection/memory/memory_qnx.c work/src/detection/memory/memory_qnx.c
+--- v2661/src/detection/memory/memory_qnx.c	1970-01-01 03:00:00.000000000 +0300
++++ work/src/detection/memory/memory_qnx.c	2026-12-20 01:29:12.664282019 +0300
+@@ -0,0 +1,57 @@
++// QNX Neutrino memory detection
++#include "memory.h"
++
++#include <string.h>
++#include <unistd.h>
++#include <sys/stat.h>
++#include <sys/syspage.h>
++
++// Sum all "ram" regions in the syspage address-space table (what `pidin info` reports as total)
++static uint64_t getTotalRamFromSyspage(void) {
++    if (_syspage_ptr == NULL) {
++        return 0;
++    }
++
++    const struct asinfo_entry* as = SYSPAGE_ENTRY(asinfo);
++    const char* strings = SYSPAGE_ENTRY(strings)->data;
++    const size_t count = _syspage_ptr->asinfo.entry_size / sizeof(*as);
++
++    uint64_t total = 0;
++    for (size_t i = 0; i < count; ++i) {
++        if (strcmp(strings + as[i].name, "ram") == 0) {
++            total += as[i].end - as[i].start + 1;
++        }
++    }
++    return total;
++}
++
++const char* ffDetectMemory(FFMemoryResult* ram) {
++    uint64_t total = getTotalRamFromSyspage();
++#ifdef _SC_PHYS_PAGES
++    if (total == 0) {
++        long pages = sysconf(_SC_PHYS_PAGES);
++        long pageSize = sysconf(_SC_PAGESIZE);
++        if (pages > 0 && pageSize > 0) {
++            total = (uint64_t) pages * (uint64_t) pageSize;
++        }
++    }
++#endif
++    if (total == 0) {
++        return "Failed to read total RAM from syspage";
++    }
++
++    // QNX convention: the size of the /proc directory is the amount of free physical memory
++    struct stat st;
++    if (stat("/proc", &st) != 0) {
++        return "stat(\"/proc\") failed";
++    }
++
++    uint64_t freeBytes = (uint64_t) st.st_size;
++    if (freeBytes > total) {
++        freeBytes = total;
++    }
++
++    ram->bytesTotal = total;
++    ram->bytesUsed = total - freeBytes;
++    return NULL;
++}
+diff -ruN v2661/src/detection/os/os_qnx.c work/src/detection/os/os_qnx.c
+--- v2661/src/detection/os/os_qnx.c	1970-01-01 03:00:00.000000000 +0300
++++ work/src/detection/os/os_qnx.c	2026-12-20 01:29:12.664395465 +0300
+@@ -0,0 +1,31 @@
++// QNX Neutrino (SDP 8.0) OS detection
++#include "os.h"
++#include "common/strutil.h"
++
++#include <string.h>
++#include <sys/utsname.h>
++
++void ffDetectOSImpl(FFOSResult* os) {
++    struct utsname un;
++    if (uname(&un) != 0) {
++        ffStrbufSetStatic(&os->name, "QNX");
++        ffStrbufSetStatic(&os->id, "qnx");
++        return;
++    }
++
++    // uname(2) on QNX: sysname = "QNX", release = "8.0.0", version = build date stamp
++    ffStrbufSetS(&os->name, un.sysname);
++    ffStrbufSetStatic(&os->id, "qnx");
++    ffStrbufSetS(&os->version, un.release);
++    ffStrbufSetS(&os->versionID, un.release);
++    ffStrbufSetS(&os->buildID, un.version);
++
++    // Marketing name: QNX Software Development Platform <major.minor>
++    const char* dot = strchr(un.release, '.');
++    if (dot && (dot = strchr(dot + 1, '.'))) {
++        ffStrbufSetF(&os->prettyName, "QNX SDP %.*s", (int) (dot - un.release), un.release);
++    } else {
++        ffStrbufSetF(&os->prettyName, "QNX SDP %s", un.release);
++    }
++    ffStrbufSetStatic(&os->codename, "Neutrino");
++}
+diff -ruN v2661/src/detection/packages/packages.c work/src/detection/packages/packages.c
+--- v2661/src/detection/packages/packages.c	2026-09-01 05:44:16.000000000 +0300
++++ work/src/detection/packages/packages.c	2026-12-20 01:37:30.859453383 +0300
+@@ -30,11 +30,19 @@
+         return true;
+     }
+ 
++#if defined(__QNXNTO__)
++    if (__builtin_expect(st.st_mtime <= 0, false)) {
++        return false;
++    }
++
++    uint64_t mtime_current = (uint64_t) st.st_mtime * 1000ull;
++#else
+     if (__builtin_expect(st.st_mtim.tv_sec <= 0, false)) {
+         return false;
+     }
+ 
+     uint64_t mtime_current = (uint64_t) st.st_mtim.tv_sec * 1000ull + (uint64_t) st.st_mtim.tv_nsec / 1000000ull;
++#endif
+ #else
+     FF_AUTO_CLOSE_FD HANDLE handle = CreateFileA(filePath, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+ 
+@@ -96,14 +104,20 @@
+         bool ok = false;
+ 
+         if (entry->d_name[0] != '.') {
+-    #if !defined(__sun) && !defined(__HAIKU__)
++    #if !defined(__sun) && !defined(__HAIKU__) && !defined(__QNXNTO__)
+             if (entry->d_type != DT_UNKNOWN && entry->d_type != DT_LNK) {
+                 ok = entry->d_type == (isdir ? DT_DIR : DT_REG);
+             } else
+     #endif
+             {
+                 struct stat stbuf;
++#if defined(__QNXNTO__)
++                char fullPath[PATH_MAX];
++                snprintf(fullPath, sizeof(fullPath), "%s/%s", dirname, entry->d_name);
++                if (stat(fullPath, &stbuf) == 0) {
++#else
+                 if (fstatat(dirfd(dirp), entry->d_name, &stbuf, 0) == 0) {
++#endif
+                     ok = isdir ? S_ISDIR(stbuf.st_mode) : S_ISREG(stbuf.st_mode);
+                 }
+             }
+diff -ruN v2661/src/detection/processes/processes_qnx.c work/src/detection/processes/processes_qnx.c
+--- v2661/src/detection/processes/processes_qnx.c	1970-01-01 03:00:00.000000000 +0300
++++ work/src/detection/processes/processes_qnx.c	2026-12-20 01:29:12.664596009 +0300
+@@ -0,0 +1,24 @@
++// QNX Neutrino process count: one numeric directory per process under /proc
++#include "processes.h"
++#include "common/io.h"
++
++#include <ctype.h>
++#include <dirent.h>
++
++const char* ffDetectProcesses(uint32_t* result) {
++    FF_AUTO_CLOSE_DIR DIR* dir = opendir("/proc");
++    if (dir == NULL) {
++        return "opendir(\"/proc\") failed";
++    }
++
++    uint32_t count = 0;
++    struct dirent* entry;
++    while ((entry = readdir(dir)) != NULL) {
++        if (isdigit((unsigned char) entry->d_name[0])) {
++            ++count;
++        }
++    }
++
++    *result = count;
++    return NULL;
++}
+diff -ruN v2661/src/detection/sound/sound_nosupport.c work/src/detection/sound/sound_nosupport.c
+--- v2661/src/detection/sound/sound_nosupport.c	2026-09-01 05:44:16.000000000 +0300
++++ work/src/detection/sound/sound_nosupport.c	2026-12-20 01:29:12.664673381 +0300
+@@ -1,5 +1,5 @@
+ #include "sound.h"
+ 
+-const char* ffDetectSound(FF_A_UNUSED FFlist* devices /* List of FFSoundDevice */) {
++const char* ffDetectSound(FF_A_UNUSED FFSoundOptions* options, FF_A_UNUSED FFlist* devices /* List of FFSoundDevice */) {
+     return "Not supported on this platform";
+ }
+diff -ruN v2661/src/detection/swap/swap_nosupport.c work/src/detection/swap/swap_nosupport.c
+--- v2661/src/detection/swap/swap_nosupport.c	2026-09-01 05:44:16.000000000 +0300
++++ work/src/detection/swap/swap_nosupport.c	2026-12-20 01:29:12.664740833 +0300
+@@ -1,5 +1,5 @@
+ #include "swap.h"
+ 
+-const char* ffDetectSwap(FFSwapResult* swap) {
++const char* ffDetectSwap(FF_A_UNUSED FFlist* result /* List of FFSwapResult */) {
+     return "Not supported on this platform";
+ }
+diff -ruN v2661/src/detection/uptime/uptime_qnx.c work/src/detection/uptime/uptime_qnx.c
+--- v2661/src/detection/uptime/uptime_qnx.c	1970-01-01 03:00:00.000000000 +0300
++++ work/src/detection/uptime/uptime_qnx.c	2026-12-20 01:29:12.664827278 +0300
+@@ -0,0 +1,18 @@
++// QNX Neutrino uptime detection
++#include "uptime.h"
++#include "common/time.h"
++
++#include <time.h>
++
++const char* ffDetectUptime(FFUptimeResult* result) {
++    // On QNX, CLOCK_MONOTONIC is driven by the kernel's qtime and counts from boot
++    // (see SYSPAGE_ENTRY(qtime)); it is not affected by ClockAdjust()/settime.
++    struct timespec ts;
++    if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0) {
++        return "clock_gettime(CLOCK_MONOTONIC) failed";
++    }
++
++    result->uptime = (uint64_t) ts.tv_sec * 1000 + (uint64_t) ts.tv_nsec / 1000000;
++    result->bootTime = ffTimeGetNow() - result->uptime;
++    return NULL;
++}
+diff -ruN v2661/src/logo/ascii/q/qnx.txt work/src/logo/ascii/q/qnx.txt
+--- v2661/src/logo/ascii/q/qnx.txt	1970-01-01 03:00:00.000000000 +0300
++++ work/src/logo/ascii/q/qnx.txt	2026-12-20 01:29:12.665011136 +0300
+@@ -0,0 +1,9 @@
++$1  .d8888b.   888b    888  $2888    888
++$1 d88P  Y88b  8888b   888  $2`88b  d88'
++$1 888    888  88888b  888  $2 `88bd88'
++$1 888    888  888Y88b 888  $2  `8888'
++$1 888    888  888 Y88b888  $2  .8888.
++$1 888 Y8b888  888  Y88888  $2 .88PY88.
++$1 Y88b.Y8b88  888   Y8888  $2.88P  Y88.
++$1  "Y888888"  888    Y888  $2888    888
++$1        Y8b
+diff -ruN v2661/src/logo/ascii/q.inc work/src/logo/ascii/q.inc
+--- v2661/src/logo/ascii/q.inc	2026-09-01 05:44:16.000000000 +0300
++++ work/src/logo/ascii/q.inc	2026-12-20 01:29:12.664927215 +0300
+@@ -3,6 +3,19 @@
+ #include "common/color.h"
+ 
+ static const FFlogo Q[] = {
++    #ifdef FASTFETCH_DATATEXT_LOGO_QNX
++    // QNX
++    {
++        .names = { "qnx", "QNX Neutrino" },
++        .lines = FASTFETCH_DATATEXT_LOGO_QNX,
++        .colors = {
++            FF_COLOR_FG_BLUE,
++            FF_COLOR_FG_RED,
++        },
++        .colorKeys = FF_COLOR_FG_BLUE,
++        .colorTitle = FF_COLOR_FG_RED,
++    },
++    #endif
+     #ifdef FASTFETCH_DATATEXT_LOGO_QTS
+     // QTS
+     {
+diff -ruN v2661/src/modules/colors/colors.c work/src/modules/colors/colors.c
+--- v2661/src/modules/colors/colors.c	2026-09-01 05:44:16.000000000 +0300
++++ work/src/modules/colors/colors.c	2026-12-20 01:29:12.665131179 +0300
+@@ -6,11 +6,11 @@
+ #include "logo/logo.h"
+ #include "modules/colors/colors.h"
+ 
+-static inline uint8_t min(uint8_t a, uint8_t b) {
++static inline uint8_t ffColorMin(uint8_t a, uint8_t b) {
+     return a < b ? a : b;
+ }
+ 
+-static inline uint8_t max(uint8_t a, uint8_t b) {
++static inline uint8_t ffColorMax(uint8_t a, uint8_t b) {
+     return a > b ? a : b;
+ }
+ 
+@@ -22,7 +22,7 @@
+     if (options->symbol == FF_COLORS_SYMBOL_BLOCK || options->symbol == FF_COLORS_SYMBOL_BACKGROUND) {
+         if (options->brightness != FF_COLORS_BRIGHTNESS_LIGHT) {
+             // 3%d: Set the foreground color
+-            for (uint8_t i = options->block.range[0]; i <= min(options->block.range[1], 7); i++) {
++            for (uint8_t i = options->block.range[0]; i <= ffColorMin(options->block.range[1], 7); i++) {
+                 if (options->symbol == FF_COLORS_SYMBOL_BLOCK) {
+                     if (!instance.config.display.pipe) {
+                         ffStrbufAppendF(&result, "\e[3%dm", i);
+@@ -64,7 +64,7 @@
+ 
+         if (options->brightness != FF_COLORS_BRIGHTNESS_NORMAL) {
+             // 9%d: Set the foreground to the bright color
+-            for (uint8_t i = max(options->block.range[0], 8); i <= options->block.range[1]; i++) {
++            for (uint8_t i = ffColorMax(options->block.range[0], 8); i <= options->block.range[1]; i++) {
+                 if (options->symbol == FF_COLORS_SYMBOL_BLOCK) {
+                     if (!instance.config.display.pipe) {
+                         ffStrbufAppendF(&result, "\e[9%dm", i - 8);
